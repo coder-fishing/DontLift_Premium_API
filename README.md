@@ -19,7 +19,7 @@ Các biến backend:
 | PAYOS_CLIENT_ID / PAYOS_API_KEY / PAYOS_CHECKSUM_KEY | Ba credentials của một payOS payment channel |
 | PORT | Host cấp hoặc mặc định 3000 |
 | WEB_ORIGIN | Optional allowlisted web origin; native app không cần |
-| CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET | Bộ credentials Cloudinary backend; cần đặt đủ cả ba để bật upload ảnh đại diện |
+| CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET | Bộ credentials Cloudinary backend; cần đặt đủ cả ba để bật upload avatar và receipt evidence |
 
 Có thể dùng Application Default Credentials thay JSON khi host hỗ trợ. Local nên đặt `FIREBASE_SERVICE_ACCOUNT_PATH` trỏ tới file JSON tải từ Firebase để tránh lỗi escape trong `.env`. Service account cần quyền Firestore read/write và quyền xác minh user/token revocation Firebase Auth; cấp quyền tối thiểu theo IAM của project. Không dùng Owner key và không đưa credential vào `EXPO_PUBLIC_*`.
 
@@ -54,6 +54,12 @@ Khi được phép, backend gửi ảnh dưới dạng multipart field `image` �
 Phải cấu hình cả hai biến. Nếu thiếu cả hai, API Premium tiếp tục hoạt động và scan trả lỗi `ocr-unavailable`; cấu hình một phần hoặc URL không phải HTTPS `/scan` khiến backend từ chối khởi động. Timeout provider là 60 giây; backend không tự retry. Không ghi log hoặc lưu ảnh/JSON OCR vào Firestore, SQLite hay response lỗi.
 
 Response version 1 chuyển tiếp `status`, nullable `amount`/`suggested_amount`, `currency: "VND"`, `needs_confirmation: true`, `evidence`, `warnings`, và `timings_ms`. Các số tiền chỉ là gợi ý; app yêu cầu Host xác nhận trước khi điền bill total, sau đó vẫn dùng preview và Publish flow hiện có. Errors được chuẩn hóa thành `unauthenticated` (401), `premium-required`/`host-required` (403), `invalid-image` (415), `image-too-large` (413), `invalid-argument` (400), `failed-precondition` (409), `ocr-unavailable` (503), `ocr-timeout` (504), hoặc `ocr-invalid-response` (502). Không để lộ API key hoặc nội dung provider.
+
+## Ảnh hóa đơn làm evidence
+
+Sau khi Host chấp nhận số tiền OCR, app gửi ảnh gốc tới `POST /v1/bills/evidence?roomId=<roomId>` với Firebase Bearer token và `Content-Type` ảnh. Express xác minh Premium còn hạn, Host hiện tại, membership ACTIVE, và room COMPLETED/FINALIZED; sau đó upload bytes sang Cloudinary với `type=private`. Ảnh giới hạn 10 MiB và JPEG/PNG/WEBP. Response `{ "version": 1, "path": "rooms/<roomId>/billEvidence/<uuid>.<ext>" }` chỉ chứa media path; app lưu path này cùng bill publication trong Firestore.
+
+Room members gọi `GET /v1/bills/evidence?roomId=<roomId>&path=<path>` bằng Bearer token. Express chỉ cấp URL Cloudinary private-download còn hạn 5 phút nếu caller đang là ACTIVE hoặc EARLY_EXIT member và room đang có bill published với đúng path. `DELETE /v1/bills/evidence?roomId=<roomId>&path=<path>` cho phép Host xóa ảnh chưa liên kết với bill. Không lưu hoặc log URL ký tạm thời; ảnh hóa đơn không dùng chung public URL của avatar.
 
 ### Thử local cùng PaddleOCR
 
