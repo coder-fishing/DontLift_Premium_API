@@ -123,6 +123,21 @@ test('returns unavailable when scan service configuration is absent and rejects 
     /PADDLEOCR/);
 });
 
+test('allows a loopback PaddleOCR HTTP endpoint only in development', () => {
+  const base = { PUBLIC_BASE_URL: 'https://premium.example.test', FIREBASE_PROJECT_ID: 'test-project',
+    PAYOS_CLIENT_ID: 'id', PAYOS_API_KEY: 'key', PAYOS_CHECKSUM_KEY: 'checksum',
+    PADDLEOCR_API_KEY: 'scan-secret' };
+  const config = readConfig({ ...base, NODE_ENV: 'development', PADDLEOCR_SCAN_URL: 'http://127.0.0.1:8000/scan' });
+  assert.equal(config.paddleOcrUrl, 'http://127.0.0.1:8000/scan');
+  assert.equal(readConfig({ ...base, NODE_ENV: 'development', PADDLEOCR_SCAN_URL: 'http://localhost:8000/scan' }).paddleOcrUrl,
+    'http://localhost:8000/scan');
+  assert.equal(readConfig({ ...base, NODE_ENV: 'production', PADDLEOCR_SCAN_URL: 'https://ocr.example.test/scan' }).paddleOcrUrl,
+    'https://ocr.example.test/scan');
+  assert.throws(() => readConfig({ ...base, NODE_ENV: 'production', PADDLEOCR_SCAN_URL: 'http://127.0.0.1:8000/scan' }), /PADDLEOCR_SCAN_URL/);
+  assert.throws(() => readConfig({ ...base, PADDLEOCR_SCAN_URL: 'http://127.0.0.1:8000/scan' }), /PADDLEOCR_SCAN_URL/);
+  assert.throws(() => readConfig({ ...base, NODE_ENV: 'development', PADDLEOCR_SCAN_URL: 'http://192.168.1.10:8000/scan' }), /PADDLEOCR_SCAN_URL/);
+});
+
 test('checks Premium before revealing that the PaddleOCR integration is unconfigured', async () => {
   const service = createReceiptScanService(makeRepository({ premiumExpiresAt: Date.now() - 1 }),
     { paddleOcrUrl: null, paddleOcrApiKey: null }, async () => { throw new Error('must not call'); });
