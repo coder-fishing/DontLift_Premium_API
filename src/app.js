@@ -10,7 +10,7 @@ import { createPremiumOrderRouter } from './routes/premium-orders.js';
 import { createProfileRouter } from './routes/profile.js';
 import { createReceiptScanRouter } from './routes/receipt-scan.js';
 
-export function createApp({ verifyToken, orders, webhook, avatars, receiptScans, webOrigin = '' }) {
+export function createApp({ verifyToken, orders, webhook, avatars, receiptScans, receiptEvidence, webOrigin = '' }) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -36,7 +36,7 @@ export function createApp({ verifyToken, orders, webhook, avatars, receiptScans,
   app.use('/webhooks', createWebhookRouter(webhook));
   app.use('/v1/premium/orders', createPremiumOrderRouter({ verifyToken, orders }));
   app.use('/v1/profile', createProfileRouter({ verifyToken, avatars }));
-  app.use('/v1/bills', createReceiptScanRouter({ verifyToken, receiptScans }));
+  app.use('/v1/bills', createReceiptScanRouter({ verifyToken, receiptScans, receiptEvidence }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

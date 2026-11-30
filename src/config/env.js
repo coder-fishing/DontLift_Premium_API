@@ -20,9 +20,11 @@ export function readConfig(env) {
   }
   if (paddleOcrUrl) {
     const scanUrl = new URL(paddleOcrUrl);
-    if (scanUrl.protocol !== 'https:' || scanUrl.username || scanUrl.password || scanUrl.search
+    const localDevelopmentHttp = env.NODE_ENV === 'development' && scanUrl.protocol === 'http:'
+      && ['localhost', '127.0.0.1'].includes(scanUrl.hostname);
+    if ((scanUrl.protocol !== 'https:' && !localDevelopmentHttp) || scanUrl.username || scanUrl.password || scanUrl.search
       || scanUrl.hash || scanUrl.pathname !== '/scan') {
-      throw new Error('PADDLEOCR_SCAN_URL must be an HTTPS /scan endpoint');
+      throw new Error('PADDLEOCR_SCAN_URL must be an HTTPS /scan endpoint (HTTP loopback is development-only)');
     }
   }
   return { publicBaseUrl: url.origin, port, projectId: env.FIREBASE_PROJECT_ID,
